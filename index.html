@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>健康守護鳥大冒險：終極通關版</title>
+    <style>
+        body {
+            margin: 0; padding: 0; background-color: #f0f8ff; font-family: 'Microsoft JhengHei', sans-serif;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            width: 100vw; height: 100vh; overflow: hidden;
+            touch-action: none; 
+        }
+        
+        #game-wrapper { 
+            display: flex; align-items: center; justify-content: center; 
+            width: 100%; height: 100%;
+        }
+
+        #game-container {
+            position: relative; box-shadow: 0 15px 40px rgba(0,0,0,0.3); border-radius: 12px;
+            overflow: hidden; width: 800px; height: 500px; background-color: #87CEEB;
+            transform-origin: center center; 
+        }
+
+        canvas { width: 100%; height: 100%; display: block; background: linear-gradient(to bottom, #87CEEB, #E0F6FF); }
+        
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; z-index: 10; }
+        #top-bar { position: absolute; top: 20px; left: 30px; right: 30px; display: flex; justify-content: space-between; align-items: flex-start; }
+        .status-text { color: #2c3e50; font-size: 32px; font-weight: bold; text-shadow: 2px 2px 4px rgba(255,255,255,0.8); font-family: Arial, sans-serif; }
+        
+        #buff-display {
+            font-size: 22px; color: #f39c12; margin-top: 8px; font-weight: 900;
+            text-shadow: 0px 0px 8px rgba(243, 156, 18, 0.8), 1px 1px 2px rgba(255,255,255,1);
+            transition: all 0.2s;
+        }
+
+        #side-notifications { position: absolute; top: 80px; right: 20px; display: flex; flex-direction: column; gap: 10px; align-items: flex-end; pointer-events: none; z-index: 20; }
+        
+        .toast-msg {
+            background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.6); color: #2c3e50; padding: 10px 15px; border-radius: 8px;
+            font-size: 16px; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-left: 5px solid #f1c40f;
+            animation: slideInFadeOut 3.5s forwards;
+        }
+        @keyframes slideInFadeOut { 0% { opacity: 0; transform: translateX(50px); } 10% { opacity: 1; transform: translateX(0); } 85% { opacity: 1; transform: translateX(0); } 100% { opacity: 0; transform: translateX(50px); } }
+
+        .menu-box {
+            background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5); padding: 30px; border-radius: 16px; text-align: center;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.15); width: 85%; max-width: 650px; pointer-events: auto; box-sizing: border-box;
+        }
+        h1 { color: #2c3e50; margin-top: 0; font-size: 28px; }
+        h2 { color: #2980b9; margin: 0 0 15px 0; font-size: 24px; }
+        p { color: #333; font-size: 18px; line-height: 1.5; margin-bottom: 15px; }
+
+        .tip-box { background: rgba(255, 255, 255, 0.5); backdrop-filter: blur(5px); border: 1px solid rgba(255, 255, 255, 0.4); border-left: 5px solid #3498db; padding: 15px; margin: 15px 0; text-align: left; border-radius: 4px; }
+        button { background-color: #2ecc71; color: white; border: none; padding: 15px 25px; font-size: 18px; font-weight: bold; border-radius: 25px; cursor: pointer; transition: background 0.2s, transform 0.1s; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-top: 15px; width: 100%; }
+        button:hover { background-color: #27ae60; transform: translateY(-2px); }
+        button:active { transform: translateY(0); }
+        #q-options { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+        .option-btn { background-color: #3498db; margin-top: 0; padding: 15px 20px; font-size: 18px; border-radius: 10px; text-align: left; color: white; border: none; width: 100%; cursor: pointer; }
+        .option-btn:hover { background-color: #2980b9; }
+        .instructions { color: #444; font-size: 15px; margin-top: 20px; font-weight: bold;}
+        #q-explanation-box { background: rgba(234, 250, 241, 0.85); backdrop-filter: blur(6px); border: 1px solid rgba(169, 223, 191, 0.6); padding: 15px; border-radius: 8px; font-size: 16px; color: #000000; font-weight: bold; text-align: left; margin-top: 15px; line-height: 1.6; }
+        
+        #rotate-prompt {
+            position: absolute; top: 5%; color: #333; font-size: 14px; font-weight: bold;
+            background: rgba(255,255,255,0.8); padding: 8px 15px; border-radius: 20px; display: none; z-index: 100;
+        }
+        @media screen and (orientation: portrait) and (max-width: 768px) {
+            #rotate-prompt { display: block; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="rotate-prompt">🔄 建議將手機轉為橫向以獲得最佳體驗</div>
+
+    <div id="game-wrapper">
+        <div id="game-container">
+            <canvas id="gameCanvas" width="800" height="500"></canvas>
+            
+            <div id="ui-layer">
+                <div id="top-bar" style="display: none;">
+                    <div>
+                        <div id="score-display" class="status-text">分數: 0</div>
+                        <div id="buff-display"></div> 
+                    </div>
+                    <div id="lives-display" class="status-text">❤️❤️❤️</div>
+                </div>
+
+                <div id="side-notifications"></div>
+                
+                <div id="start-menu" class="menu-box">
+                    <h1>健康守護鳥大冒險</h1>
+                    <div class="tip-box" style="font-size: 16px;">
+                        <strong>🏆 終極目標：</strong> 回答 <strong style="color:#d35400;">7 道隨機考題</strong>，飛入「通關出口」！<br>
+                        <strong>🔥 狂熱模式：</strong> 連續答對 2 題進入極速衝刺，撞碎障礙得高分！<br>
+                        <strong>💡 分數與道具：</strong> 答對+30 / 答錯-20 / 通過管線+10<br>
+                        ( 🚑急救箱回血 / 👷工安帽護盾 / 💊維他命C分數雙倍 )
+                    </div>
+                    <div class="instructions">點擊畫面或按【空白鍵】可向上飛升</div>
+                    <button onclick="startGame()">開始飛行</button>
+                </div>
+
+                <div id="question-menu" class="menu-box" style="display: none;">
+                    <h2>🩺 健康小問答 (<span id="q-count">0</span>/7)</h2>
+                    <p id="q-text" style="font-weight: bold; text-align: left; font-size: 20px;"></p>
+                    <div id="q-options"></div>
+                    <div id="q-result" style="display: none;">
+                        <h3 id="q-feedback" style="margin: 5px 0; font-size: 22px;"></h3>
+                        <div id="q-explanation-box"></div>
+                        <button onclick="resumeGame()">繼續飛行</button>
+                    </div>
+                </div>
+
+                <div id="game-over-menu" class="menu-box" style="display: none;">
+                    <h1 id="game-over-title" style="color: #c0392b;">哎呀，愛心歸零了！</h1>
+                    <p id="final-score" style="font-size: 24px; font-weight: bold;">最終總分：0</p>
+                    <button onclick="startGame()">再次挑戰</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    function resizeApp() {
+        const container = document.getElementById('game-container');
+        const targetWidth = 800; const targetHeight = 500;
+        const scaleX = window.innerWidth / targetWidth; const scaleY = window.innerHeight / targetHeight;
+        const scale = Math.min(scaleX, scaleY) * 0.97; 
+        container.style.transform = `scale(${scale})`;
+    }
+    window.addEventListener('resize', resizeApp); window.addEventListener('orientationchange', resizeApp); resizeApp();
+
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioCtx;
+
+    function initAudio() {
+        if (!audioCtx) audioCtx = new AudioContext();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playSound(type) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        if (type === 'flap') {
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'sine'; osc.frequency.setValueAtTime(300, now); osc.frequency.exponentialRampToValueAtTime(150, now + 0.1);
+            gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+            osc.start(now); osc.stop(now + 0.1);
+        } else if (type === 'hit') {
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'square'; osc.frequency.setValueAtTime(100, now); osc.frequency.exponentialRampToValueAtTime(30, now + 0.2);
+            gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+            osc.start(now); osc.stop(now + 0.2);
+        } else if (type === 'score') {
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'sine'; osc.frequency.setValueAtTime(800, now); osc.frequency.setValueAtTime(1200, now + 0.05);
+            gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now); osc.stop(now + 0.3);
+        } else if (type === 'powerup') {
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(400, now); osc.frequency.setValueAtTime(600, now + 0.1); osc.frequency.setValueAtTime(800, now + 0.2);
+            gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+            osc.start(now); osc.stop(now + 0.4);
+        } else if (type === 'wrong') {
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(200, now); osc.frequency.linearRampToValueAtTime(100, now + 0.3);
+            gain.gain.setValueAtTime(0.2, now); gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now); osc.stop(now + 0.3);
+        } else if (type === 'correct') {
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'sine'; osc.frequency.setValueAtTime(600, now); osc.frequency.setValueAtTime(900, now + 0.1); osc.frequency.setValueAtTime(1200, now + 0.2);
+            gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+            osc.start(now); osc.stop(now + 0.5);
+        } else if (type === 'shatter') {
+            // 新版撞碎音效：疊加 Square 和 Sawtooth 創造清脆爆裂感
+            const osc1 = audioCtx.createOscillator(); const gain1 = audioCtx.createGain();
+            osc1.connect(gain1); gain1.connect(audioCtx.destination);
+            osc1.type = 'square'; osc1.frequency.setValueAtTime(400, now); osc1.frequency.exponentialRampToValueAtTime(50, now + 0.15);
+            gain1.gain.setValueAtTime(0.4, now); gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+            osc1.start(now); osc1.stop(now + 0.15);
+
+            const osc2 = audioCtx.createOscillator(); const gain2 = audioCtx.createGain();
+            osc2.connect(gain2); gain2.connect(audioCtx.destination);
+            osc2.type = 'sawtooth'; osc2.frequency.setValueAtTime(800, now); osc2.frequency.exponentialRampToValueAtTime(100, now + 0.1);
+            gain2.gain.setValueAtTime(0.3, now); gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+            osc2.start(now); osc2.stop(now + 0.1);
+        }
+    }
+
+    function showNotification(text, color) {
+        const container = document.getElementById('side-notifications');
+        const msg = document.createElement('div');
+        msg.className = 'toast-msg'; msg.innerHTML = text; msg.style.borderLeftColor = color;
+        container.appendChild(msg);
+        setTimeout(() => { if (container.contains(msg)) container.removeChild(msg); }, 3500);
+    }
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    const quizQuestions = [
+        { q: "進行心肺復甦術（CPR）時，成人的按壓速率大約為每分鐘多少次？", options: ["60-80次", "80-100次", "100-120次", "120-140次"], ans: 2, exp: "根據最新急救指引，CPR 的按壓速率應維持在每分鐘 100 至 120 次，以確保血液能有效循環。" },
+        { q: "近年來醫療界推廣的「醫病共享決策（SDM）」核心精神是什麼？", options: ["醫師單方面決定所有治療方案", "將醫療決策權完全交給病患", "醫病雙方共同討論，考量病患價值觀後做出合適決策", "為了節省看診時間而省略病情說明"], ans: 2, exp: "醫病共享決策（SDM）強調醫療人員提供實證資訊，並結合病人的偏好與價值觀，由醫病雙方共同達成最佳的醫療選擇。" },
+        { q: "醫師在進行手術或侵入性檢查前，必須請病患或家屬簽署「同意書」。這主要是為了落實病患的哪一項權利？", options: ["知情同意權", "隱私保密權", "優先就醫權", "醫療費用減免權"], ans: 0, exp: "簽署同意書是為了落實「知情同意權」，確保病患在充分了解病情、治療風險與替代方案後，自主做出醫療決定。" },
+        { q: "長期暴露在超過多少分貝（dB）的噪音環境下，可能會造成聽力損傷？", options: ["40分貝", "60分貝", "85分貝", "120分貝"], ans: 2, exp: "長期暴露在 85 分貝以上的環境中會增加聽力受損的風險，應配戴防音防護具（如耳塞）。" },
+        { q: "在生命醫療倫理中，著名的「醫學倫理四大原則」不包含下列哪一項？", options: ["自主原則 (尊重病患意願)", "行善原則 (為病患謀取利益)", "不傷害原則 (避免造成病患傷害)", "絕對服從原則 (病患須完全聽從醫師)"], ans: 3, exp: "醫學倫理四原則為：尊重自主原則、不傷害原則、行善原則及正義原則。「絕對服從」並非原則，現代醫療強調醫病共享決策。" },
+        { q: "人體的「造血」功能，主要是由哪一個器官/組織負責的？", options: ["心臟", "肝臟", "骨髓", "腎臟"], ans: 2, exp: "人體的紅血球、白血球與血小板，主要是由骨髓中的造血幹細胞分裂分化而來的。" },
+        { q: "身體不適就醫時，醫師開立的「抗生素」主要是用來對抗什麼？", options: ["細菌", "病毒", "寄生蟲", "過敏原"], ans: 0, exp: "抗生素僅對「細菌」感染有效，對於一般感冒（通常由病毒引起）是沒有治療效果的，切勿濫用。" },
+        { q: "正常成人的理想血壓值，收縮壓與舒張壓大約應低於多少（mmHg）？", options: ["100 / 60", "120 / 80", "140 / 90", "160 / 100"], ans: 1, exp: "一般成人的正常血壓標準為收縮壓 < 120 mmHg 且舒張壓 < 80 mmHg。" },
+        { q: "關於「BMI（身體質量指數）」的計算方式，下列何者正確？", options: ["體重(公斤) ÷ 身高(公尺)的平方", "身高(公分) ÷ 體重(公斤)", "體重(公斤) × 身高(公尺)", "腰圍(公分) ÷ 體重(公斤)"], ans: 0, exp: "BMI 算法為 體重(公斤) / 身高(公尺)^2。國民健康署建議成人 BMI 應維持在 18.5 至 24 之間。" },
+        { q: "適度曬太陽可以幫助人體自行合成哪一種維生素，有助於骨骼健康？", options: ["維生素A", "維生素B群", "維生素C", "維生素D"], ans: 3, exp: "陽光中的紫外線能促使皮膚合成維生素D，幫助腸道吸收鈣質，維持骨骼與牙齒健康。" }
+    ];
+
+    const GRAVITY = 0.25;      
+    const FLAP_STRENGTH = -5.5; 
+    const PIPE_GAP = 180;   
+    const TOTAL_QUESTIONS = 7; 
+
+    let currentScrollSpeed = 2.5;
+    let pipeDistanceCounter = 350; 
+    let virusDistanceCounter = 0;   
+    let itemDistanceCounter = 0; // 獨立的道具生成計數器
+
+    let availableQuestions = [];
+    let bird, pipes = [], items = [], viruses = [], clouds = [], particles = [], exitGate = null;
+    let frameCount = 0, score = 0, lives = 3;
+    let pipesPassedCount = 0, questionsAskedCount = 0, consecutiveCorrects = 0;
+    let nextQuestionTarget = 2; 
+    let isPlaying = false, isPausedForQuestion = false, exitGateSpawned = false;
+    let shakeFrames = 0, gameLoopId;
+
+    class Cloud {
+        constructor() {
+            this.x = Math.random() * canvas.width; this.y = Math.random() * (canvas.height / 2);
+            this.speed = 0.3 + Math.random() * 0.5; this.scale = 0.5 + Math.random() * 0.8;
+        }
+        update() {
+            this.x -= (this.speed + (currentScrollSpeed - 2.5) * 0.2); 
+            if (this.x < -150) { this.x = canvas.width + 50; this.y = Math.random() * (canvas.height / 2); }
+        }
+        draw() {
+            ctx.save(); ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.translate(this.x, this.y); ctx.scale(this.scale, this.scale);
+            ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI * 2); ctx.arc(30, -10, 30, 0, Math.PI * 2); ctx.arc(60, 0, 25, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    class Particle {
+        constructor(x, y, color) {
+            this.x = x; this.y = y; this.color = color;
+            this.vx = (Math.random() - 0.5) * 12; this.vy = (Math.random() - 0.5) * 12;
+            this.life = 1.0; this.decay = 0.02 + Math.random() * 0.03; this.size = Math.random() * 6 + 4;
+        }
+        update() { this.x += this.vx; this.y += this.vy; this.life -= this.decay; }
+        draw() { ctx.save(); ctx.globalAlpha = Math.max(0, this.life); ctx.fillStyle = this.color; ctx.fillRect(this.x, this.y, this.size, this.size); ctx.restore(); }
+    }
+    function createParticles(x, y, color) { for(let i = 0; i < 20; i++) particles.push(new Particle(x, y, color)); }
+
+    class ExitGate {
+        constructor() { this.x = canvas.width + 50; this.width = canvas.width * 3; }
+        draw() {
+            ctx.save();
+            let gradient = ctx.createLinearGradient(this.x, 0, this.x + 500, 0);
+            gradient.addColorStop(0, 'rgba(241, 196, 15, 0.8)'); gradient.addColorStop(0.3, 'rgba(253, 227, 167, 0.9)'); gradient.addColorStop(1, 'rgba(255, 255, 255, 1)');  
+            ctx.shadowBlur = 20; ctx.shadowColor = '#f1c40f'; ctx.fillStyle = gradient; ctx.fillRect(this.x, 0, this.width, canvas.height);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(this.x, 30); ctx.lineTo(this.x + this.width, 30);
+            ctx.moveTo(this.x, canvas.height - 30); ctx.lineTo(this.x + this.width, canvas.height - 30); ctx.stroke();
+            for (let i = 0; i < 30; i++) {
+                let lineX = this.x + i * 150; ctx.fillStyle = 'rgba(255, 255, 255, 0.4)'; ctx.fillRect(lineX, 0, 10, canvas.height);
+            }
+            ctx.shadowBlur = 0; ctx.fillStyle = 'white'; ctx.font = 'bold 40px Arial'; ctx.textAlign = 'center';
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.8)'; ctx.shadowBlur = 6; ctx.shadowOffsetX = 2; ctx.shadowOffsetY = 2;
+            ctx.fillText('通關出口', this.x + 180, canvas.height / 2 - 20); ctx.fillText('EXIT', this.x + 180, canvas.height / 2 + 30);
+            ctx.restore();
+        }
+        update() { this.x -= currentScrollSpeed; }
+        collidesWith(bird) { return bird.x > this.x + 180; } 
+    }
+
+    class VirusObstacle {
+        constructor() {
+            this.x = canvas.width + 50; this.y = Math.random() * (canvas.height - 150) + 75;
+            this.radius = 16; this.baseY = this.y; this.angle = Math.random() * Math.PI * 2;
+            this.speedX = 1.5 + Math.random() * 1.5; 
+        }
+        draw() {
+            ctx.save(); ctx.translate(this.x, this.y); this.angle += 0.05; ctx.rotate(this.angle);
+            ctx.beginPath(); ctx.arc(0, 0, this.radius, 0, Math.PI * 2); ctx.fillStyle = '#8e44ad'; ctx.fill();
+            for(let i=0; i<8; i++) {
+                ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(0, this.radius);
+                ctx.lineTo(5, this.radius + 8); ctx.lineTo(-5, this.radius + 8); ctx.fillStyle = '#9b59b6'; ctx.fill();
+                ctx.beginPath(); ctx.arc(0, this.radius + 8, 3, 0, Math.PI*2); ctx.fillStyle = '#ff9ff3'; ctx.fill();
+            }
+            ctx.rotate(-this.angle); ctx.fillStyle = '#ffcccc'; ctx.beginPath();
+            ctx.ellipse(-5, -3, 4, 6, -Math.PI/6, 0, Math.PI*2); ctx.ellipse(5, -3, 4, 6, Math.PI/6, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#c0392b'; ctx.beginPath();
+            ctx.arc(-5, -3, 2, 0, Math.PI*2); ctx.arc(5, -3, 2, 0, Math.PI*2); ctx.fill();
+            ctx.restore();
+        }
+        update() { this.x -= (this.speedX + (currentScrollSpeed - 2.5)); this.y = this.baseY + Math.sin(this.angle * 1.5) * 40; }
+        collidesWith(bird) {
+            let dx = this.x - bird.x; let dy = this.y - bird.y;
+            return Math.sqrt(dx * dx + dy * dy) < this.radius + bird.radius - 4;
+        }
+    }
+
+    class PowerUpItem {
+        constructor(x, y) {
+            this.x = x; this.y = y; this.radius = 15;
+            const types = ['firstaid', 'helmet', 'vitamin']; this.type = types[Math.floor(Math.random() * types.length)]; this.floatAngle = 0;
+        }
+        draw() {
+            ctx.save(); this.floatAngle += 0.05; let offsetY = Math.sin(this.floatAngle) * 5; ctx.translate(this.x, this.y + offsetY);
+            if (this.type === 'firstaid') {
+                ctx.fillStyle = 'white'; ctx.fillRect(-12, -10, 24, 20); ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 2; ctx.strokeRect(-12, -10, 24, 20);
+                ctx.fillStyle = '#e74c3c'; ctx.fillRect(-3, -7, 6, 14); ctx.fillRect(-7, -3, 14, 6); 
+            } else if (this.type === 'helmet') {
+                ctx.beginPath(); ctx.arc(0, 0, 10, Math.PI, 0); ctx.fillStyle = '#f1c40f'; ctx.fill();
+                ctx.fillRect(-14, 0, 28, 4); ctx.strokeStyle = '#d35400'; ctx.lineWidth = 1; ctx.stroke();
+            } else if (this.type === 'vitamin') {
+                ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fillStyle = '#f39c12'; ctx.fill();
+                ctx.fillStyle = 'white'; ctx.font = '14px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('C', 0, 1);
+            }
+            ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.restore();
+        }
+        update() { this.x -= currentScrollSpeed; }
+        collidesWith(bird) {
+            let dx = this.x - bird.x; let dy = this.y - bird.y;
+            return Math.sqrt(dx * dx + dy * dy) < this.radius + bird.radius;
+        }
+    }
+
+    class BirdPlayer {
+        constructor() {
+            this.x = 120; this.y = canvas.height / 2; this.velocity = 0; this.radius = 16;
+            this.invincibleFrames = 0; this.hasHelmet = false; this.doubleScoreTimer = 0; 
+            this.feverTimer = 0; 
+        }
+        draw() {
+            ctx.save();
+            if (this.invincibleFrames > 0 && Math.floor(this.invincibleFrames / 5) % 2 === 0) ctx.globalAlpha = 0.4;
+            
+            ctx.translate(this.x, this.y);
+
+            if (this.feverTimer > 0) {
+                let hue = (frameCount * 15) % 360; 
+                ctx.shadowBlur = 40;
+                ctx.shadowColor = `hsl(${hue}, 100%, 50%)`;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius + 18 + Math.sin(frameCount * 0.5) * 8, 0, Math.PI * 2);
+                ctx.fillStyle = `hsla(${hue}, 100%, 60%, 0.6)`;
+                ctx.fill();
+            } else if (this.doubleScoreTimer > 0) {
+                ctx.shadowBlur = 20; ctx.shadowColor = '#f39c12';
+            }
+
+            let rotation = Math.min(Math.PI / 4, Math.max(-Math.PI / 4, (this.velocity * 0.1)));
+            ctx.rotate(rotation);
+
+            ctx.beginPath(); ctx.arc(0, 0, this.radius, 0, Math.PI * 2); ctx.fillStyle = '#f1c40f'; ctx.fill();
+            ctx.strokeStyle = '#d4ac0d'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.beginPath(); ctx.arc(this.radius * 0.4, -this.radius * 0.3, 5, 0, Math.PI * 2); ctx.fillStyle = 'white'; ctx.fill();
+            ctx.beginPath(); ctx.arc(this.radius * 0.5, -this.radius * 0.3, 2.5, 0, Math.PI * 2); ctx.fillStyle = 'black'; ctx.fill();
+            ctx.beginPath(); ctx.moveTo(this.radius * 0.8, 0); ctx.lineTo(this.radius * 1.6, 3); ctx.lineTo(this.radius * 0.8, 7);
+            ctx.fillStyle = '#e67e22'; ctx.fill(); ctx.closePath();
+
+            ctx.beginPath();
+            let wingY = this.velocity < 0 ? 5 : 0; 
+            ctx.ellipse(-this.radius * 0.2, wingY, 7, 5, 0, 0, Math.PI * 2);
+            ctx.fillStyle = '#f9e79f'; ctx.fill(); ctx.strokeStyle = '#d4ac0d'; ctx.lineWidth = 1; ctx.stroke();
+
+            if (this.hasHelmet) {
+                ctx.beginPath(); ctx.arc(0, -8, 15, Math.PI, 0); ctx.fillStyle = '#ffcc00'; ctx.fill();
+                ctx.lineWidth = 2; ctx.strokeStyle = '#d35400'; ctx.stroke();
+                ctx.fillStyle = '#ffcc00'; ctx.fillRect(-18, -8, 38, 5); ctx.strokeRect(-18, -8, 38, 5);
+                ctx.fillStyle = '#2ecc71'; ctx.fillRect(-3, -18, 6, 8); ctx.fillRect(-6, -15, 12, 3); 
+            }
+            ctx.restore();
+            ctx.globalAlpha = 1.0; ctx.shadowBlur = 0;
+        }
+        update() {
+            this.velocity += GRAVITY; this.y += this.velocity;
+            if (this.invincibleFrames > 0) this.invincibleFrames--;
+            
+            let buffEl = document.getElementById('buff-display');
+            if (this.feverTimer > 0) {
+                this.feverTimer--;
+                buffEl.textContent = `🔥 狂熱衝刺中! (${Math.ceil(this.feverTimer/60)}s)`;
+                buffEl.style.color = '#ff5722';
+                buffEl.style.textShadow = '0px 0px 10px rgba(255, 87, 34, 0.9), 1px 1px 2px rgba(255,255,255,1)';
+            } else if (this.doubleScoreTimer > 0) {
+                this.doubleScoreTimer--;
+                buffEl.textContent = `⚡ 維他命C分數雙倍! (${Math.ceil(this.doubleScoreTimer/60)}s)`;
+                buffEl.style.color = '#f39c12';
+                buffEl.style.textShadow = '0px 0px 8px rgba(243, 156, 18, 0.8), 1px 1px 2px rgba(255,255,255,1)';
+            } else { 
+                buffEl.textContent = ''; 
+            }
+
+            if (this.y + this.radius > canvas.height) { 
+                this.y = canvas.height - this.radius; this.velocity = -6; 
+                if (this.feverTimer <= 0) triggerHit(); 
+            }
+            if (this.y - this.radius < 0) { 
+                this.y = this.radius; this.velocity = 0; 
+                if (this.feverTimer <= 0) triggerHit(); 
+            }
+        }
+        flap() { this.velocity = FLAP_STRENGTH; playSound('flap'); }
+    }
+
+    class MedicalPipe {
+        constructor() {
+            this.topHeight = Math.floor(Math.random() * (canvas.height - PIPE_GAP - 120)) + 60;
+            this.bottomHeight = canvas.height - this.topHeight - PIPE_GAP;
+            this.x = canvas.width; this.width = 65; this.passed = false;
+        }
+        draw() {
+            let gradient = ctx.createLinearGradient(this.x, 0, this.x + this.width, 0);
+            gradient.addColorStop(0, '#2ecc71'); gradient.addColorStop(0.5, '#27ae60'); gradient.addColorStop(1, '#1e8449');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(this.x, 0, this.width, this.topHeight); ctx.fillRect(this.x, canvas.height - this.bottomHeight, this.width, this.bottomHeight);
+            ctx.fillStyle = '#229954';
+            ctx.fillRect(this.x - 4, this.topHeight - 20, this.width + 8, 20); ctx.fillRect(this.x - 4, canvas.height - this.bottomHeight, this.width + 8, 20);
+            ctx.strokeStyle = '#145a32'; ctx.lineWidth = 2;
+            ctx.strokeRect(this.x - 4, this.topHeight - 20, this.width + 8, 20); ctx.strokeRect(this.x - 4, canvas.height - this.bottomHeight, this.width + 8, 20);
+        }
+        update() { this.x -= currentScrollSpeed; }
+        collidesWith(bird) {
+            let hitboxMargin = 5; 
+            if (bird.x + bird.radius - hitboxMargin > this.x && bird.x - bird.radius + hitboxMargin < this.x + this.width) {
+                if (bird.y - bird.radius + hitboxMargin < this.topHeight || bird.y + bird.radius - hitboxMargin > canvas.height - this.bottomHeight) return true;
+            }
+            return false;
+        }
+    }
+
+    function resetQuestions() { availableQuestions = Array.from({length: quizQuestions.length}, (_, i) => i); }
+    function updateLivesDisplay() { document.getElementById('lives-display').textContent = '❤️'.repeat(Math.max(0, lives)); }
+
+    function triggerHit() {
+        if (bird.invincibleFrames > 0 || bird.feverTimer > 0) return;
+        playSound('hit'); shakeFrames = 15; 
+        if (bird.hasHelmet) {
+            bird.hasHelmet = false; bird.invincibleFrames = 60; 
+            showNotification("🛡️ 防護罩抵消了一次傷害！", "#e67e22");
+        } else {
+            lives--; updateLivesDisplay();
+            if (lives <= 0) endGame(); else bird.invincibleFrames = 90; 
+        }
+    }
+
+    function init() {
+        initAudio();
+        bird = new BirdPlayer(); pipes = []; items = []; viruses = []; exitGate = null; particles = []; clouds = [];
+        for(let i=0; i<6; i++) clouds.push(new Cloud());
+
+        frameCount = 0; score = 0; lives = 3;
+        pipesPassedCount = 0; questionsAskedCount = 0; consecutiveCorrects = 0;
+        nextQuestionTarget = 2; 
+        pipeDistanceCounter = 350; virusDistanceCounter = 0; itemDistanceCounter = 0;
+        exitGateSpawned = false;
+        
+        document.getElementById('score-display').textContent = `分數: ${score}`;
+        document.getElementById('buff-display').textContent = '';
+        document.getElementById('side-notifications').innerHTML = ''; 
+        updateLivesDisplay(); resetQuestions(); 
+    }
+
+    function startGame() {
+        init();
+        isPlaying = true; isPausedForQuestion = false;
+        document.getElementById('start-menu').style.display = 'none';
+        document.getElementById('game-over-menu').style.display = 'none';
+        document.getElementById('question-menu').style.display = 'none';
+        document.getElementById('top-bar').style.display = 'flex'; 
+        if (gameLoopId) cancelAnimationFrame(gameLoopId);
+        gameLoop();
+    }
+
+    function endGame() {
+        isPlaying = false; cancelAnimationFrame(gameLoopId);
+        document.getElementById('game-over-title').textContent = '哎呀，愛心歸零了！';
+        document.getElementById('game-over-title').style.color = '#c0392b';
+        document.getElementById('final-score').textContent = `最終總分：${score}`;
+        document.getElementById('top-bar').style.display = 'none'; 
+        document.getElementById('game-over-menu').style.display = 'block';
+    }
+
+    function winGame() {
+        isPlaying = false; cancelAnimationFrame(gameLoopId);
+        playSound('correct'); 
+        document.getElementById('game-over-title').textContent = '🎉 恭喜通關！';
+        document.getElementById('game-over-title').style.color = '#27ae60';
+        document.getElementById('final-score').textContent = `任務達成最終總分：${score}`;
+        document.getElementById('top-bar').style.display = 'none'; 
+        document.getElementById('game-over-menu').style.display = 'block';
+    }
+
+    function triggerQuestion() {
+        isPausedForQuestion = true;
+        document.getElementById('top-bar').style.display = 'none'; 
+        document.getElementById('question-menu').style.display = 'block';
+        document.getElementById('q-options').style.display = 'flex';
+        document.getElementById('q-result').style.display = 'none';
+
+        if (availableQuestions.length === 0) resetQuestions(); 
+        const randomIndex = Math.floor(Math.random() * availableQuestions.length);
+        const qIndex = availableQuestions[randomIndex];
+        availableQuestions.splice(randomIndex, 1); 
+        
+        questionsAskedCount++;
+        document.getElementById('q-count').textContent = questionsAskedCount;
+        
+        const currentQ = quizQuestions[qIndex];
+        document.getElementById('q-text').textContent = currentQ.q;
+        const optionsContainer = document.getElementById('q-options');
+        optionsContainer.innerHTML = ''; 
+        
+        currentQ.options.forEach((opt, index) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.textContent = `${String.fromCharCode(65 + index)}. ${opt}`;
+            btn.onclick = () => { initAudio(); checkAnswer(index, currentQ.ans, currentQ.exp); };
+            optionsContainer.appendChild(btn);
+        });
+    }
+
+    function checkAnswer(selectedIndex, correctIndex, explanation) {
+        document.getElementById('q-options').style.display = 'none';
+        document.getElementById('q-result').style.display = 'block';
+        const feedbackEl = document.getElementById('q-feedback');
+        
+        if (selectedIndex === correctIndex) {
+            playSound('correct');
+            feedbackEl.textContent = '🎉 答對了！分數 +30'; feedbackEl.style.color = '#27ae60';
+            score += 30; 
+            consecutiveCorrects++;
+            if (consecutiveCorrects >= 2) {
+                bird.feverTimer = 420; 
+                consecutiveCorrects = 0; 
+                showNotification("🔥 狂熱模式！速度飆升！<br>衝撞摧毀障礙物得高分！", "#ff5722");
+            }
+        } else {
+            playSound('wrong');
+            feedbackEl.textContent = '❌ 答錯了！分數 -20'; feedbackEl.style.color = '#c0392b';
+            score -= 20; 
+            consecutiveCorrects = 0; 
+        }
+        document.getElementById('q-explanation-box').innerHTML = `<strong>解析：</strong><br>${explanation}`;
+        document.getElementById('score-display').textContent = `分數: ${score}`;
+    }
+
+    function resumeGame() {
+        document.getElementById('question-menu').style.display = 'none';
+        document.getElementById('top-bar').style.display = 'flex'; 
+        isPausedForQuestion = false;
+        bird.velocity = -4; 
+        if(bird.feverTimer <= 0) bird.invincibleFrames = 60; 
+    }
+
+    function gameLoop() {
+        if (!isPlaying) return;
+
+        if (isPausedForQuestion) {
+            gameLoopId = requestAnimationFrame(gameLoop); return;
+        }
+
+        currentScrollSpeed = (bird && bird.feverTimer > 0) ? 6.5 : 2.5;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.save();
+        if (shakeFrames > 0) {
+            ctx.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
+            shakeFrames--;
+        }
+
+        for (let i = 0; i < clouds.length; i++) { clouds[i].update(); clouds[i].draw(); }
+
+        if (questionsAskedCount < TOTAL_QUESTIONS) {
+            // 水管生成
+            pipeDistanceCounter += currentScrollSpeed;
+            if (pipeDistanceCounter >= 350) {
+                pipeDistanceCounter = 0;
+                pipes.push(new MedicalPipe());
+            }
+            
+            // 獨立的道具生成 (比水管更頻繁)
+            itemDistanceCounter += currentScrollSpeed;
+            if (itemDistanceCounter >= 250) {
+                itemDistanceCounter = 0;
+                let itemY = 80 + Math.random() * (canvas.height - 160); // 畫面高度隨機出現
+                items.push(new PowerUpItem(canvas.width + 50, itemY));
+            }
+
+            // 病毒生成
+            virusDistanceCounter += currentScrollSpeed;
+            if (virusDistanceCounter >= 500) {
+                virusDistanceCounter = 0;
+                viruses.push(new VirusObstacle());
+            }
+        } else {
+            if (!exitGateSpawned) {
+                let lastPipe = pipes[pipes.length - 1];
+                if (!lastPipe || lastPipe.x < canvas.width - 300) {
+                    exitGateSpawned = true; exitGate = new ExitGate();
+                }
+            }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+            particles[i].update(); particles[i].draw();
+            if (particles[i].life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = viruses.length - 1; i >= 0; i--) {
+            viruses[i].update(); viruses[i].draw();
+            if (viruses[i].collidesWith(bird)) { 
+                if (bird.feverTimer > 0) {
+                    playSound('shatter'); createParticles(viruses[i].x, viruses[i].y, '#8e44ad');
+                    score += 30; 
+                    document.getElementById('score-display').textContent = `分數: ${score}`;
+                } else { triggerHit(); }
+                viruses.splice(i, 1); continue; 
+            }
+            if (viruses[i].x < -50) viruses.splice(i, 1);
+        }
+
+        for (let i = items.length - 1; i >= 0; i--) {
+            items[i].update(); items[i].draw();
+            if (items[i].collidesWith(bird)) {
+                playSound('powerup');
+                if (items[i].type === 'firstaid') {
+                    if (lives < 3) { lives++; updateLivesDisplay(); showNotification("➕ 獲得急救箱：<br>回復 1 顆愛心！", "#e74c3c"); } 
+                    else { score += 20; showNotification("➕ 獲得急救箱：<br>愛心已滿，分數 +20！", "#e74c3c"); }
+                } else if (items[i].type === 'helmet') {
+                    bird.hasHelmet = true; showNotification("👷 獲得工安帽：<br>獲得一次防禦護盾！", "#f1c40f");
+                } else if (items[i].type === 'vitamin') {
+                    bird.doubleScoreTimer = 300; // 維他命C效果調整為 5 秒
+                    showNotification("💊 獲得維他命C：<br>進入分數雙倍狀態！", "#f39c12");
+                }
+                document.getElementById('score-display').textContent = `分數: ${score}`;
+                items.splice(i, 1); continue;
+            }
+            if (items[i].x < -50) items.splice(i, 1);
+        }
+
+        for (let i = pipes.length - 1; i >= 0; i--) {
+            pipes[i].update(); pipes[i].draw();
+            
+            if (pipes[i].collidesWith(bird)) {
+                if (bird.feverTimer > 0) {
+                    playSound('shatter');
+                    createParticles(pipes[i].x + pipes[i].width/2, pipes[i].topHeight, '#2ecc71');
+                    createParticles(pipes[i].x + pipes[i].width/2, canvas.height - pipes[i].bottomHeight, '#2ecc71');
+                    score += 50; 
+                    pipesPassedCount++; 
+                    document.getElementById('score-display').textContent = `分數: ${score}`;
+                    pipes.splice(i, 1);
+                    continue;
+                } else {
+                    triggerHit();
+                }
+            }
+            
+            if (!pipes[i].passed && pipes[i].x + pipes[i].width < bird.x) {
+                pipes[i].passed = true;
+                playSound('score');
+                score += (bird.doubleScoreTimer > 0) ? 20 : 10;
+                pipesPassedCount++;
+                document.getElementById('score-display').textContent = `分數: ${score}`;
+            }
+            if (pipes[i].x + pipes[i].width < 0) pipes.splice(i, 1);
+        }
+
+        if (pipesPassedCount >= nextQuestionTarget && bird.feverTimer <= 0 && questionsAskedCount < TOTAL_QUESTIONS) {
+            triggerQuestion();
+            nextQuestionTarget = pipesPassedCount + 2; 
+        }
+
+        if (exitGate) {
+            exitGate.update(); exitGate.draw();
+            if (exitGate.collidesWith(bird)) { winGame(); return; }
+        }
+
+        bird.update(); bird.draw();
+        ctx.restore(); 
+        
+        frameCount++;
+        gameLoopId = requestAnimationFrame(gameLoop);
+    }
+
+    function handleAction() {
+        initAudio();
+        if (isPlaying && !isPausedForQuestion) bird.flap();
+    }
+
+    window.addEventListener('keydown', function(e) { if (e.code === 'Space') { e.preventDefault(); handleAction(); } });
+    document.addEventListener('mousedown', function(e) { if(e.target.tagName !== 'BUTTON') handleAction(); });
+    document.addEventListener('touchstart', function(e) { if(e.target.tagName !== 'BUTTON') { e.preventDefault(); handleAction(); } }, { passive: false });
+
+</script>
+</body>
+</html>
